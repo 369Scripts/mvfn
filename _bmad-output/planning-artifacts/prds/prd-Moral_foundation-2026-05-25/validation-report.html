@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PRD Validation: MVFN App → dApp Transformation</title>
+<style>
+  :root {
+    --bg: #fafaf9;
+    --surface: #ffffff;
+    --border: #e7e5e4;
+    --text: #1c1917;
+    --muted: #78716c;
+
+    --verdict-strong: #16a34a;
+    --verdict-adequate: #65a30d;
+    --verdict-thin: #d97706;
+    --verdict-broken: #dc2626;
+
+    --sev-low: #64748b;
+    --sev-medium: #ca8a04;
+    --sev-high: #ea580c;
+    --sev-critical: #dc2626;
+
+    --grade-exc: #16a34a;
+    --grade-good: #65a30d;
+    --grade-fair: #d97706;
+    --grade-poor: #dc2626;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+    font-size: 15px;
+  }
+  .container { max-width: 960px; margin: 0 auto; padding: 32px 24px 64px; }
+
+  header.report-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 24px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--border);
+    margin-bottom: 24px;
+  }
+  .title h1 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.01em; }
+  .title .subtitle { color: var(--muted); font-size: 13px; margin-top: 4px; font-family: ui-monospace, "SF Mono", Menlo, monospace; }
+  .grade {
+    padding: 10px 18px;
+    border-radius: 8px;
+    font-weight: 600;
+    color: white;
+    font-size: 15px;
+    white-space: nowrap;
+  }
+  .grade-excellent { background: var(--grade-exc); }
+  .grade-good { background: var(--grade-good); }
+  .grade-fair { background: var(--grade-fair); }
+  .grade-poor { background: var(--grade-poor); }
+
+  .synthesis {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--muted);
+    border-radius: 8px;
+    padding: 18px 22px;
+    margin-bottom: 24px;
+    font-size: 15.5px;
+  }
+  .synthesis p { margin: 0 0 10px; }
+  .synthesis p:last-child { margin-bottom: 0; }
+
+  .dimension-summary {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 10px;
+    margin-bottom: 24px;
+  }
+  .dim-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 14px;
+  }
+  .dim-card .dim-name { font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+  .dim-card .dim-verdict { font-size: 14px; font-weight: 600; }
+
+  section.dimension, section.reviewer-section { margin-bottom: 14px; }
+  section.dimension details, section.reviewer-section details {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  section summary {
+    padding: 14px 20px;
+    cursor: pointer;
+    user-select: none;
+    list-style: none;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  section summary::-webkit-details-marker { display: none; }
+  section summary::before {
+    content: "▸";
+    display: inline-block;
+    color: var(--muted);
+    transition: transform 0.15s ease;
+  }
+  section details[open] summary::before { transform: rotate(90deg); }
+  section summary h2 {
+    display: inline;
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: -0.005em;
+    flex: 1;
+  }
+  .verdict-pill {
+    font-size: 11px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: white;
+  }
+  .verdict-strong { background: var(--verdict-strong); }
+  .verdict-adequate { background: var(--verdict-adequate); }
+  .verdict-thin { background: var(--verdict-thin); }
+  .verdict-broken { background: var(--verdict-broken); }
+
+  .dim-body { padding: 4px 20px 18px; }
+  .dim-judgment { color: var(--text); font-size: 14.5px; }
+  .dim-judgment p { margin: 0 0 10px; }
+
+  .findings-list { padding: 0 20px 4px; }
+  article.finding {
+    padding: 14px 0;
+    border-top: 1px solid var(--border);
+  }
+  article.finding:first-child { border-top: none; }
+  article.finding header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 6px;
+  }
+  .badge {
+    font-size: 10.5px;
+    padding: 3px 8px;
+    border-radius: 4px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    line-height: 1.4;
+  }
+  .badge-sev-low { background: rgba(100, 116, 139, 0.12); color: var(--sev-low); }
+  .badge-sev-medium { background: rgba(202, 138, 4, 0.14); color: var(--sev-medium); }
+  .badge-sev-high { background: rgba(234, 88, 12, 0.14); color: var(--sev-high); }
+  .badge-sev-critical { background: rgba(220, 38, 38, 0.14); color: var(--sev-critical); }
+  .finding-title { margin: 0; font-size: 15px; font-weight: 500; flex: 1; min-width: 200px; }
+  .finding-location { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 12.5px; color: var(--muted); }
+  .finding-note, .finding-fix { margin-top: 6px; font-size: 14px; }
+  .finding-fix strong { color: var(--muted); font-weight: 500; }
+
+  .mechanical {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px 20px;
+    margin-top: 24px;
+    font-size: 14px;
+  }
+  .mechanical h3 { margin: 0 0 10px; font-size: 14px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+  .mechanical ul { margin: 0; padding-left: 20px; }
+  .mechanical li { margin-bottom: 4px; color: var(--text); }
+
+  footer.report-footer {
+    margin-top: 40px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+    font-size: 12px;
+    color: var(--muted);
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  footer .meta { display: flex; gap: 24px; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+  <div class="container">
+
+    <header class="report-header">
+      <div class="title">
+        <h1>MVFN App → dApp Transformation — Validation Report</h1>
+        <div class="subtitle">docs/PRD.md</div>
+      </div>
+      <div class="grade grade-poor">Poor</div>
+    </header>
+
+    <div class="synthesis">
+      <p>The PRD is structurally mature and unusually honest for a launch-stage Web3 product: it names real open questions, distinguishes MUST from SHOULD rigorously, and gives downstream agents (UX, architect, story writer) enough signal to start work. The "Why Blockchain" table, the detailed phase exit criteria, the explicit Out of Scope section, and the Open Questions action log are all above-average for this category.</p>
+      <p>However, three areas carry genuine delivery risk that must be resolved before architect handoff: the ZK-proof system has a technical incoherence that an engineer will hit in week 7 (critical), the token economy is missing its genesis supply anchor (high), and the DAO cold-start is unresolved at the contract design level (high). Fixing these three items — plus the voting cost mechanic gap in FR-6 and the architecture reference dead link — upgrades this PRD from "ready with caveats" to genuinely launch-ready. The <strong>Poor</strong> grade is driven by the single critical finding; the underlying work is high quality and would reach <strong>Good</strong> with those items resolved.</p>
+    </div>
+
+    <div class="dimension-summary">
+      <div class="dim-card">
+        <div class="dim-name">Decision-readiness</div>
+        <div class="dim-verdict" style="color: var(--verdict-adequate)">Adequate</div>
+      </div>
+      <div class="dim-card">
+        <div class="dim-name">Substance over theater</div>
+        <div class="dim-verdict" style="color: var(--verdict-adequate)">Adequate</div>
+      </div>
+      <div class="dim-card">
+        <div class="dim-name">Strategic coherence</div>
+        <div class="dim-verdict" style="color: var(--verdict-strong)">Strong</div>
+      </div>
+      <div class="dim-card">
+        <div class="dim-name">Done-ness clarity</div>
+        <div class="dim-verdict" style="color: var(--verdict-adequate)">Adequate</div>
+      </div>
+      <div class="dim-card">
+        <div class="dim-name">Scope honesty</div>
+        <div class="dim-verdict" style="color: var(--verdict-strong)">Strong</div>
+      </div>
+      <div class="dim-card">
+        <div class="dim-name">Downstream usability</div>
+        <div class="dim-verdict" style="color: var(--verdict-adequate)">Adequate</div>
+      </div>
+      <div class="dim-card">
+        <div class="dim-name">Shape fit</div>
+        <div class="dim-verdict" style="color: var(--verdict-strong)">Strong</div>
+      </div>
+    </div>
+
+    <!-- Decision-readiness -->
+    <section class="dimension">
+      <details>
+        <summary>
+          <h2>Decision-readiness</h2>
+          <span class="verdict-pill verdict-adequate">Adequate</span>
+        </summary>
+        <div class="dim-body">
+          <div class="dim-judgment">
+            <p>The PRD does the heavy lifting most Web3 PRDs skip: it names chain selection, explains the reason (gas fees / OP Stack familiarity), and parks the final call as OQ-1 with a named owner and deadline. The Open Questions table (§12) functions as a genuine action log — each OQ has an owner, a deadline phase, and a concrete question.</p>
+            <p>Three decisions are missing that a PM or architect needs before Phase 2–3 can be scoped: total MRL genesis supply (OQ-2 is open but §9 builds an entire emission model without anchoring it), DAO founding governance (OQ-5 is deferred to Phase 5 but the Governor contract must be designed before then), and B2B pricing model (OQ-7 is a Phase 1 product question deferred to Phase 6 — this is too late given it shapes auth mechanism and billing infrastructure).</p>
+          </div>
+        </div>
+        <div class="findings-list">
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-high">High</span>
+              <h3 class="finding-title">Missing genesis supply brackets</h3>
+              <span class="finding-location">§9, OQ-2</span>
+            </header>
+            <div class="finding-note">The token economy spec defines rates, multipliers, burn percentages, and a halving schedule without anchoring to a total supply. Downstream tokenomics modelling, smart contract minting cap, and treasury sizing are all blocked.</div>
+            <div class="finding-fix"><strong>Fix:</strong> Add a working assumption bracket directly in §9: "Working assumption: 100M–500M MRL; final number resolved by Phase 2 kickoff — see OQ-2."</div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-high">High</span>
+              <h3 class="finding-title">DAO cold-start unresolved at architectural decision point</h3>
+              <span class="finding-location">§7, FR-6, OQ-5</span>
+            </header>
+            <div class="finding-note">The OpenZeppelin Governor contract requires knowing whether founding governance uses a multisig override, a genesis token distribution, or a timelock before the community accrues voting weight. OQ-5 is deferred to Phase 5 — by then the architecture is already drafted.</div>
+            <div class="finding-fix"><strong>Fix:</strong> Add a <code>[ASSUMPTION]</code> to FR-6: "Founding governance: a 3-of-5 multisig holds temporary veto power until 1,000 unique wallets have voted. Final model to be confirmed OQ-5." Move OQ-5 deadline to Phase 3.</div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-medium">Medium</span>
+              <h3 class="finding-title">B2B pricing decision deferred too late</h3>
+              <span class="finding-location">FR-8.1, OQ-7</span>
+            </header>
+            <div class="finding-note">The API is built in Phase 6 but the pricing model is not decided until Phase 6 kickoff. Auth mechanism (ETH payment) and metering (per-query vs. flat fee) affect contract design and off-chain billing infrastructure.</div>
+            <div class="finding-fix"><strong>Fix:</strong> Move OQ-7 deadline to Phase 3 kickoff. Add working assumption: "Default: per-query ETH payment via smart contract prepay."</div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-low">Low</span>
+              <h3 class="finding-title">Chain fallback has no consequence mapping</h3>
+              <span class="finding-location">OQ-1, §7</span>
+            </header>
+            <div class="finding-note">The PRD says "fallback: Optimism" but does not state what triggers a fallback or what contracts would need redeployment.</div>
+            <div class="finding-fix"><strong>Fix:</strong> Add: "Fallback triggered if Base Sepolia testnet is unavailable for &gt;2 consecutive weeks in Phase 1; contracts are portable, no architectural change required."</div>
+          </article>
+        </div>
+      </details>
+    </section>
+
+    <!-- Substance over theater -->
+    <section class="dimension">
+      <details>
+        <summary>
+          <h2>Substance over theater</h2>
+          <span class="verdict-pill verdict-adequate">Adequate</span>
+        </summary>
+        <div class="dim-body">
+          <div class="dim-judgment">
+            <p>The "Why Blockchain / Why Now" table in §2 is genuinely earned — it maps six concrete problems to six specific mechanisms. This is a falsifiable argument, not vision theater. The strategic goals are concrete enough for a PM to check against §11 success metrics. The health indicator table with warning thresholds is signal, not boilerplate.</p>
+            <p>The personas in §3 are thin for a consumer + multi-stakeholder product: four personas, none with names, no behavioral texture, and an age range (14–100) so wide it is non-operational. NFR-3.1 concurrency target lacks any verification criteria — it states a number with no test method, service boundary, or bottleneck identification.</p>
+          </div>
+        </div>
+        <div class="findings-list">
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-high">High</span>
+              <h3 class="finding-title">Personas lack protagonist texture for UX sourcing</h3>
+              <span class="finding-location">§3</span>
+            </header>
+            <div class="finding-note">No named protagonists, no behavioral scenario, no failure mode differentiation across 14–100. A UX designer cannot produce a journey map from "all people (14–100)." A 16-year-old in Kingston with no prior wallet has a radically different failure mode than a 45-year-old HR manager querying the B2B API.</div>
+            <div class="finding-fix"><strong>Fix:</strong> Add 2–3 named protagonist micro-profiles: e.g., "Amara, 17, Kingston — mobile-only, no prior crypto wallet; Marcus, 34, Toronto — HR manager querying B2B API." These are load-bearing for UX spec.</div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-medium">Medium</span>
+              <h3 class="finding-title">NFR-3.1 concurrency target unverifiable as written</h3>
+              <span class="finding-location">§5, NFR-3.1</span>
+            </header>
+            <div class="finding-note">"Architecture supports 100,000+ concurrent learners" has no test method, no bottleneck identification, no service boundary. ZK-proof generation is client-side and doesn't load the server — this distinction matters for sizing.</div>
+            <div class="finding-fix"><strong>Fix:</strong> Add: "Validated by: load test against Node.js API layer targeting 10K RPS; ZK-proof generation is client-side and does not contribute to server load."</div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-low">Low</span>
+              <h3 class="finding-title">NFR-4.4 WCAG 2.1 AA is a declaration, not a requirement</h3>
+              <span class="finding-location">§5, NFR-4.4</span>
+            </header>
+            <div class="finding-note">No testing methodology, no tool named, no audit scheduled.</div>
+            <div class="finding-fix"><strong>Fix:</strong> Add: "Validated by axe-core CI scan + manual screen-reader test pre-launch."</div>
+          </article>
+        </div>
+      </details>
+    </section>
+
+    <!-- Strategic coherence -->
+    <section class="dimension">
+      <details>
+        <summary>
+          <h2>Strategic coherence</h2>
+          <span class="verdict-pill verdict-strong">Strong</span>
+        </summary>
+        <div class="dim-body">
+          <div class="dim-judgment">
+            <p>The strategic arc is coherent and well-constructed. The core thesis — moral credentials should be tamper-proof, self-sovereign, and rewarding — maps cleanly from the "Why Blockchain" table (§2) through FR-3 (credentials), FR-4 (anti-cheat), FR-2 (rewards) to §11 success metrics. The MAS multiplier is an elegant design: it uses gameplay to drive product stickiness and reward calibration simultaneously, serving both anti-farming and engagement goals.</p>
+            <p>Two gaps: Strategic Goal 4 (sustainable revenue) has no revenue metric in §11 — activity metrics (5+ B2B customers) are not revenue metrics. And the MAS gaming attack vector — learners deliberately cycling answers to optimize multiplier — has no counter-metric despite being the most predictable economic attack on the reward model.</p>
+          </div>
+        </div>
+        <div class="findings-list">
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-medium">Medium</span>
+              <h3 class="finding-title">Revenue goal has no metric in §11</h3>
+              <span class="finding-location">Strategic Goal 4 vs. §11</span>
+            </header>
+            <div class="finding-note">Sustainable revenue is a stated strategic goal but no revenue target appears in launch metrics. "5+ B2B API paying customers" is an activity metric.</div>
+            <div class="finding-fix"><strong>Fix:</strong> Add a revenue metric row: "B2B API revenue (6-month target): $X MRR or ETH equivalent — TBD by OQ-7 resolution."</div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-medium">Medium</span>
+              <h3 class="finding-title">MAS gaming attack has no counter-metric</h3>
+              <span class="finding-location">FR-5, §11</span>
+            </header>
+            <div class="finding-note">A learner can systematically probe scenario choices to maximize MAS and MRL yield. FR-5.4 (Consistency Tracker) is SHOULD, with no detection threshold.</div>
+            <div class="finding-fix"><strong>Fix:</strong> Add a health indicator: "MAS inflation anomaly: &gt;15% of wallets at MAS 67+ within 30 days of account creation = suspected gaming; triggers Sybil review."</div>
+          </article>
+        </div>
+      </details>
+    </section>
+
+    <!-- Done-ness clarity -->
+    <section class="dimension">
+      <details open>
+        <summary>
+          <h2>Done-ness clarity</h2>
+          <span class="verdict-pill verdict-adequate">Adequate</span>
+        </summary>
+        <div class="dim-body">
+          <div class="dim-judgment">
+            <p>The FRs are well-structured with MoSCoW prioritization and genuinely testable outcomes for most features: FR-4.6 (≥75% threshold), FR-2.4 (2 MRL/day + streak cap), FR-5.3 (exact MAS breakpoints), FR-6.3 (7-day window). The Phase exit criteria (§8) are the best done-ness signal in the document.</p>
+            <p>However, FR-4 (ZK-Proof Quiz System) contains a critical technical incoherence: per-wallet randomized questions + client-side ZK-proof + on-chain verification requires resolving how the verification key and trusted setup relate to the question pool. This is not a PM question — it is an architecture decision that must precede Phase 3 implementation. FR-7.2 has an ambiguous "burned or sent to treasury" that makes the deflation model nondeterministic. And a 50 MRL voting cost (present in Epic 4 and §9) is entirely absent from FR-6.</p>
+          </div>
+        </div>
+        <div class="findings-list">
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-critical">Critical</span>
+              <h3 class="finding-title">ZK-proof mechanism technically incoherent as specified</h3>
+              <span class="finding-location">FR-4.1, FR-4.2, FR-4.3, FR-4.4</span>
+            </header>
+            <div class="finding-note">Per-wallet randomized question selection (FR-4.1) + client-side ZK-proof (FR-4.2) + on-chain verification (FR-4.4) requires the circuit verification key, trusted setup, and answer-set commitment scheme to be defined. Options: (a) circuit compiled per question set — impractical at scale; (b) answers in verification key — derivable by attacker; (c) commitment/hash-based scheme — not a full ZK-SNARK. The PRD does not resolve this. An engineer implementing FR-4 will hit this in week 7.</div>
+            <div class="finding-fix"><strong>Fix:</strong> Add an <code>[ARCHITECTURE NOTE]</code> to FR-4: "ZK circuit design TBD in Phase 3 architecture spike. Options: (a) commit-reveal with hash-based proof, (b) single universal circuit with answer commitments embedded at content load time. Architect decision required before Phase 3 kickoff — this is a blocking design choice."</div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-high">High</span>
+              <h3 class="finding-title">Voting cost mechanic missing from FR-6</h3>
+              <span class="finding-location">Epic 4, FR-6, §9</span>
+            </header>
+            <div class="finding-note">"Spend 50 MRL to vote" is a significant governance design decision (pay-to-play + burn pressure) present in Epic 4 acceptance criteria and §9 Spend Table, but absent from FR-6. The DAO contract design depends on whether voting locks, burns, or requires a balance threshold.</div>
+            <div class="finding-fix"><strong>Fix:</strong> Add FR-6.7: "Casting a vote requires spending 50 MRL (burned); voting power within that spend is proportional to total MRL held."</div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-high">High</span>
+              <h3 class="finding-title">FR-7.2 "burned or sent to treasury" is ambiguous</h3>
+              <span class="finding-location">§4, FR-7.2</span>
+            </header>
+            <div class="finding-note">The burn rate model in §9 requires consistency. "Or" makes educator fee disposition nondeterministic and the deflation model unverifiable.</div>
+            <div class="finding-fix"><strong>Fix:</strong> Decide and state: "Educator fee: 10% burned (consistent with FR-2.7); 90% to treasury."</div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-medium">Medium</span>
+              <h3 class="finding-title">FR-9.1 references a decided PoH provider when OQ-4 is open</h3>
+              <span class="finding-location">FR-9.1, OQ-4</span>
+            </header>
+            <div class="finding-note">WorldCoin vs. PoH v2 vs. BrightID have meaningfully different UX and smart contract integration paths. FR-9.1 reads as if the choice is made.</div>
+            <div class="finding-fix"><strong>Fix:</strong> Change to: "A Sybil-resistance protocol (provider TBD: OQ-4) enforces one verified identity per wallet."</div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-medium">Medium</span>
+              <h3 class="finding-title">Time-lock minimum duration not specified</h3>
+              <span class="finding-location">FR-4.5</span>
+            </header>
+            <div class="finding-note">"Minimum session duration" has no value. The engineer cannot implement the time-lock service or the smart contract cooldown without this number.</div>
+            <div class="finding-fix"><strong>Fix:</strong> Specify per lesson tier: "Foundation: X min / Applied: Y min / Advanced: Z min — exact values TBD Phase 3 but must be defined before circuit design."</div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-low">Low</span>
+              <h3 class="finding-title">Cooldown period duration not specified</h3>
+              <span class="finding-location">FR-4.7</span>
+            </header>
+            <div class="finding-note">"Cooldown period enforced on-chain between repeated attempts on same lesson" — duration missing.</div>
+            <div class="finding-fix"><strong>Fix:</strong> Add: "Cooldown: 24 hours per lesson per wallet (enforced by GameVault)."</div>
+          </article>
+        </div>
+      </details>
+    </section>
+
+    <!-- Scope honesty -->
+    <section class="dimension">
+      <details>
+        <summary>
+          <h2>Scope honesty</h2>
+          <span class="verdict-pill verdict-strong">Strong</span>
+        </summary>
+        <div class="dim-body">
+          <div class="dim-judgment">
+            <p>One of the PRD's genuine strengths. The Out of Scope section (§10) is explicit, has reasons for each exclusion, and names the version where each item may return. The Open Questions table (§12) functions as an honest assumption register with named owners and deadline phases. The brownfield constraint is handled correctly: §1 describes the existing app precisely enough that an architect can locate codebase seams, and FR-1.4 + Phase 1 exit criteria enforce non-regression.</p>
+            <p>Minor gap: the PRD relies on the OQ table for assumption surfacing but does not use inline <code>[ASSUMPTION]</code> tags in FR text. A downstream architect reading only §4 may miss that certain FRs have open dependencies (PoH provider, voting cost, burn disposition, supply anchor).</p>
+          </div>
+        </div>
+        <div class="findings-list">
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-medium">Medium</span>
+              <h3 class="finding-title">No inline [ASSUMPTION] tags in FR text</h3>
+              <span class="finding-location">§4 generally</span>
+            </header>
+            <div class="finding-note">Critical assumptions embedded in FRs (PoH provider, voting cost, burn disposition, halving without supply anchor) are not flagged at source. An architect reading only §4 may miss OQ dependencies.</div>
+            <div class="finding-fix"><strong>Fix:</strong> Add <code>[ASSUMPTION: see OQ-X]</code> inline tags at FR-7.2, FR-9.1, FR-6.2 (voting cost), and FR-2.8 (halving without supply anchor).</div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-low">Low</span>
+              <h3 class="finding-title">Phase 8 (post-mainnet iteration) absent</h3>
+              <span class="finding-location">§8</span>
+            </header>
+            <div class="finding-note">The plan ends at mainnet launch. No stated process for bug triage, DAO handoff, or v2.0 scoping.</div>
+            <div class="finding-fix"><strong>Fix:</strong> Add a note in §8 or §10: "Post-launch iteration governed by DAO; v2.0 scoping begins 90 days post-mainnet."</div>
+          </article>
+        </div>
+      </details>
+    </section>
+
+    <!-- Downstream usability -->
+    <section class="dimension">
+      <details>
+        <summary>
+          <h2>Downstream usability</h2>
+          <span class="verdict-pill verdict-adequate">Adequate</span>
+        </summary>
+        <div class="dim-body">
+          <div class="dim-judgment">
+            <p>FR IDs are contiguous within each group (FR-1.1 through FR-10.4, no gaps). NFR IDs are contiguous (NFR-1.1 through NFR-5.3). The Glossary (§13) covers all primary acronyms. Epic acceptance criteria tables (§6) for Epics 1–2 are clean and directly map to FR IDs.</p>
+            <p>Three usability gaps for chain-top consumption: Epics 3–7 have incomplete acceptance criteria — story writers must cross-reference §4 to get complete behavior. The §7 architecture reference to <code>mvfn_architecture.md</code> is likely a dead link for a v1.0 PRD. MAS delta values (FR-5.2) have no authoring, storage, or governance spec — a critical gap for the GameVault architect.</p>
+          </div>
+        </div>
+        <div class="findings-list">
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-high">High</span>
+              <h3 class="finding-title">External architecture reference is likely a dead link</h3>
+              <span class="finding-location">§7</span>
+            </header>
+            <div class="finding-note"><code>mvfn_architecture.md</code> is referenced as if it exists but this is a v1.0 PRD. Any architect reading §7 will encounter a reference to a document that doesn't yet exist.</div>
+            <div class="finding-fix"><strong>Fix:</strong> Change to: "Full architecture detail will live in <code>mvfn_architecture.md</code> — to be created by Architect in Phase 1. This section provides the binding constraints for that document."</div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-medium">Medium</span>
+              <h3 class="finding-title">Epic acceptance criteria inconsistently self-contained</h3>
+              <span class="finding-location">§6, Epics 3–7</span>
+            </header>
+            <div class="finding-note">Story writers extracting Epics 3–7 must cross-reference §4 to get complete behavior (e.g., "Consistency bonus applied and shown" — shown where? on what component?). This creates a round-trip for story writers.</div>
+            <div class="finding-fix"><strong>Fix:</strong> For each Epic 3–7 story, add a "Source FR" column or inline the missing specifics (MAS delta display location, consistency bonus calculation, etc.).</div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-medium">Medium</span>
+              <h3 class="finding-title">MAS delta authoring and governance not specified</h3>
+              <span class="finding-location">FR-5.2, FR-5.7, FR-10.2</span>
+            </header>
+            <div class="finding-note">Who authors the MAS delta values for 300+ scenarios? Who can change them post-launch? This is a content integrity question with smart contract implications (if deltas are on-chain) and DAO governance implications.</div>
+            <div class="finding-fix"><strong>Fix:</strong> Add FR-5.8: "MAS delta values for each scenario are authored by the MVFN team at launch; changes post-launch require a DAO vote (FR-6.4)."</div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-low">Low</span>
+              <h3 class="finding-title">"Livity" and "Overstanding" defined but not operationalized</h3>
+              <span class="finding-location">§13 vs. §4–§6</span>
+            </header>
+            <div class="finding-note">These culturally significant terms are in the Glossary but do not appear in FRs, epics, or UX constraints. If they are load-bearing for content design or UX copy (likely given the mission), they need surface in §4 or §6.</div>
+            <div class="finding-fix"><strong>Fix:</strong> Either add a note in §1 ("Platform tone and content follow the Livity principles defined in §13") or move to a cultural/brand document and remove from the operational Glossary.</div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-low">Low</span>
+              <h3 class="finding-title">FR table columns inconsistent across NFR sections</h3>
+              <span class="finding-location">§4, NFR-2 through NFR-5</span>
+            </header>
+            <div class="finding-note">FR-1 through FR-9 use three columns (ID, Requirement, Priority). NFR-2 through NFR-5 drop the Priority column. Will cause parsing friction in automated tooling.</div>
+            <div class="finding-fix"><strong>Fix:</strong> Add a note: "All NFRs are MUST unless marked SHOULD" — or restore the Priority column consistently.</div>
+          </article>
+        </div>
+      </details>
+    </section>
+
+    <!-- Shape fit -->
+    <section class="dimension">
+      <details>
+        <summary>
+          <h2>Shape fit</h2>
+          <span class="verdict-pill verdict-strong">Strong</span>
+        </summary>
+        <div class="dim-body">
+          <div class="dim-judgment">
+            <p>The PRD correctly identifies and serves its three-layer audience: product team (FRs and epics), architect (§7 and phase plan), and story writers (§6 acceptance criteria). The brownfield context is handled correctly — §1 describes the existing app precisely enough that an architect can locate codebase seams. The transformation plan (§8) is sequenced by dependency rather than feature group, appropriate for a brownfield → dApp migration.</p>
+            <p>The B2B employer persona has a dedicated epic (Epic 6) and standalone API requirements (FR-8) — not a footnote. The consumer UX shape (play-to-earn, game engine, leaderboard) is consistent with the mission and age range. The educator portal as DAO-mediated content marketplace is a coherent differentiation mechanism.</p>
+            <p>One schedule risk is unacknowledged: the 300+ scenario library is a Phase 4 dependency authored by a single person (Fayah, OQ-3) with no community pipeline until Phase 5. This is a content production bottleneck that could delay Phase 4 exit and cascade into Phases 5–6.</p>
+          </div>
+        </div>
+        <div class="findings-list">
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-medium">Medium</span>
+              <h3 class="finding-title">Content production risk for Phase 4 not flagged as schedule risk</h3>
+              <span class="finding-location">§8 Phase 4, OQ-3</span>
+            </header>
+            <div class="finding-note">300+ scenarios authored by one contributor (Fayah) with no community pipeline until Phase 5. If content is not ready, Phase 4 cannot deliver its exit criteria — and Phases 5–6 cascade.</div>
+            <div class="finding-fix"><strong>Fix:</strong> Add a risk note in Phase 4: "[RISK: Content bottleneck — 300 scenarios authored by single contributor. Mitigation: begin scenario authoring in Phase 2; community beta authoring via Educator Portal piloted before Phase 5 launch.]"</div>
+          </article>
+          <article class="finding">
+            <header>
+              <span class="badge badge-sev-low">Low</span>
+              <h3 class="finding-title">Existing learner migration UX not in Phase 2 exit criteria</h3>
+              <span class="finding-location">OQ-8, §8 Phase 2</span>
+            </header>
+            <div class="finding-note">OQ-8 asks about localStorage migration but Phase 2 exit criteria does not reference it. If early adopters cannot have their progress migrated, they may churn at launch.</div>
+            <div class="finding-fix"><strong>Fix:</strong> Add to Phase 2 exit criteria: "Existing localStorage progress import flow tested for 20 representative accounts."</div>
+          </article>
+        </div>
+      </details>
+    </section>
+
+    <div class="mechanical">
+      <h3>Mechanical notes</h3>
+      <ul>
+        <li><strong>"Completion Oracle"</strong> appears in §8 Phase 2 task table but is not defined in §13 — add to Glossary.</li>
+        <li><strong>Epic story IDs absent</strong> — Epic stories have no IDs; recommend E1-S1, E1-S2, etc. for downstream story file extraction.</li>
+        <li><strong>OQ-5 deadline misaligned</strong> — OQ-5 (DAO quorum / founding governance) is set to Phase 5; move to Phase 3 since the Governor contract must be architected before Phase 5.</li>
+        <li><strong>"MVFN-Intellusia DAO"</strong> — "Intellusia" appears once in §1, is not in §13, and does not recur. Define it or remove it.</li>
+        <li><strong>Phase 1 PoH bridging gap</strong> — FR-1.5 (one wallet per account) is Phase 1 MUST, but PoH integration (FR-9.1) is Phase 7. Add a bridging note in Phase 1: "Wallet uniqueness enforced server-side in Phases 1–6; PoH replaces/augments in Phase 7."</li>
+        <li><strong>"Why Blockchain" table (§2)</strong> — missing the Markdown header separator row (the <code>| --- |</code> row); will render incorrectly in most parsers.</li>
+        <li><strong>Glossary consistency:</strong> All primary acronyms (MRL, MAS, CourseNFT, ZK-Proof, GameVault, DAO, IPFS, ENS) resolve correctly — no drift detected. FR-5.3 / §9 MAS multiplier breakpoints are consistent.</li>
+        <li><strong>FR-2.7 / FR-7.2 burn consistency:</strong> FR-2.7 says "10% of all MRL spent" is burned; §9 Spend Table confirms 10% for all items except educator fee ("10% burned or to treasury") — this is the incoherence flagged in Done-ness clarity.</li>
+      </ul>
+    </div>
+
+    <footer class="report-footer">
+      <div class="meta">
+        <span>Rubric: .claude/skills/bmad-prd/assets/prd-validation-checklist.md</span>
+        <span>PRD: docs/PRD.md</span>
+        <span>Generated: 2026-05-25T00:00:00Z</span>
+      </div>
+    </footer>
+  </div>
+</body>
+</html>

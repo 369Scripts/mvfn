@@ -1,0 +1,7 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python _bmad/scripts/resolve_customization.py --skill \"D:\\\\Moral_foundation\\\\.claude\\\\skills\\\\bmad-validate-prd\" --key workflow)"
+    ]
+  }
+}
